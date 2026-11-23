@@ -28,6 +28,7 @@ import VideoText from '../components/landing/VideoText.vue'
 import VectorWordmarkCanvas from '../components/landing/VectorWordmarkCanvas.vue'
 import OutcomeRevealStrip from '../components/landing/OutcomeRevealStrip.vue'
 import HeroAgentPlayground from '../components/landing/HeroAgentPlayground.vue'
+import FiveAgentShowcase from '../components/landing/FiveAgentShowcase.vue'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -409,20 +410,9 @@ onMounted(() => {
   }
 
   gsapCtx = gsap.context(() => {
-    if (daylightZoneRef.value) {
-      ScrollTrigger.create({
-        trigger: daylightZoneRef.value,
-        start: 'top 64px',
-        end: 'bottom 64px',
-        onEnter: () => (navIsDaylight.value = true),
-        onLeave: () => (navIsDaylight.value = false),
-        onEnterBack: () => (navIsDaylight.value = true),
-        onLeaveBack: () => (navIsDaylight.value = false)
-      })
-    }
-
     const mm = gsap.matchMedia()
 
+    // 1. Register pinned #pipeline FIRST with higher refreshPriority so GSAP computes its 320% pin spacer before downstream triggers
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       if (!pipelineWrapperRef.value) return
 
@@ -433,6 +423,7 @@ onMounted(() => {
         pin: true,
         scrub: 0.45,
         anticipatePin: 1,
+        refreshPriority: 1,
         onUpdate: (self) => {
           pipelineProgress.value = self.progress
           const nextIdx = Math.min(
@@ -457,6 +448,22 @@ onMounted(() => {
         }
       })
     })
+
+    // 2. Register Daylight navbar switch AFTER pin spacing is accounted for
+    if (daylightZoneRef.value) {
+      ScrollTrigger.create({
+        trigger: daylightZoneRef.value,
+        start: 'top 64px',
+        end: 'bottom 64px',
+        refreshPriority: 0,
+        onEnter: () => (navIsDaylight.value = true),
+        onLeave: () => (navIsDaylight.value = false),
+        onEnterBack: () => (navIsDaylight.value = true),
+        onLeaveBack: () => (navIsDaylight.value = false)
+      })
+    }
+
+    ScrollTrigger.refresh()
   })
 })
 
@@ -720,13 +727,15 @@ onUnmounted(() => {
     </section>
 
     <!-- ===================================================================
-         02. SCROLL-SCRUBBED 5-AGENT ENGINE (78-FRAME VEO BACKGROUND SEQUENCE)
+         02. SCROLL-SCRUBBED 5-AGENT REAL PRODUCT SHOWCASE
+         78-Frame Veo Optical Backdrop + Real @pixelpathfinder_i Klarix V2 Screens
          =================================================================== -->
     <section
       id="pipeline"
       ref="pipelineWrapperRef"
       class="theme-obsidian relative min-h-screen flex items-center py-20 lg:py-0 overflow-hidden border-b border-obsidian-border"
     >
+      <!-- Real-Time Scroll-Scrubbed 78-Frame Veo Backdrop -->
       <ScrollVideoCanvas
         base-path="/landing/seq-a"
         :frame-count="78"
@@ -734,319 +743,19 @@ onUnmounted(() => {
         :enable-parallax="true"
       />
 
+      <!-- Balanced Scrim so Veo Fluted Glass Shines Around the Product Bezel -->
       <div
-        class="absolute inset-0 bg-gradient-to-r from-obsidian/92 via-obsidian/74 to-obsidian/58 pointer-events-none z-[1]"
-        aria-hidden="true"
-      ></div>
-      <div
-        class="absolute inset-0 bg-gradient-to-b from-obsidian/70 via-transparent to-obsidian/80 pointer-events-none z-[1]"
+        class="absolute inset-0 bg-gradient-to-b from-obsidian/80 via-obsidian/55 to-obsidian/88 pointer-events-none z-[1]"
         aria-hidden="true"
       ></div>
 
-      <div class="relative z-10 max-w-7xl w-full mx-auto px-5 sm:px-8">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 lg:mb-10">
-          <div>
-            <p class="klx-mono-label text-volt mb-2.5">01 / The 5-Agent Architecture</p>
-            <h2 class="font-display font-bold text-3xl sm:text-5xl tracking-[-0.03em] leading-[1.02]">
-              How Klarix turns your feed into certainty.
-            </h2>
-          </div>
-
-          <div class="flex flex-col items-start md:items-end gap-2 min-w-[240px]">
-            <div class="w-full flex items-center justify-between klx-mono-label text-obsidian-muted">
-              <span>AGENT {{ pipelineStages[activeStage].index }} / 05</span>
-              <span class="text-volt">{{ pipelineStages[activeStage].key }}</span>
-            </div>
-            <div class="w-full h-1 bg-obsidian-border overflow-hidden">
-              <div
-                class="h-full bg-volt transition-all duration-100"
-                :style="{ width: `${Math.max(6, Math.round(pipelineProgress * 100))}%` }"
-              ></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          <div class="lg:col-span-5 space-y-2.5">
-            <button
-              v-for="(stage, idx) in pipelineStages"
-              :key="stage.key"
-              type="button"
-              @click="selectStage(idx)"
-              class="w-full text-left px-4 py-3.5 border rounded-[2px] transition-all duration-200 cursor-pointer backdrop-blur-md"
-              :class="
-                activeStage === idx
-                  ? 'bg-obsidian/90 border-volt'
-                  : 'bg-obsidian/55 border-obsidian-border/80 opacity-65 hover:opacity-95'
-              "
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                  <component
-                    :is="stage.icon"
-                    class="w-3.5 h-3.5 shrink-0"
-                    :class="activeStage === idx ? 'text-volt' : 'text-obsidian-muted'"
-                    :stroke-width="2"
-                  />
-                  <span
-                    class="klx-mono-label"
-                    :class="activeStage === idx ? 'text-volt' : 'text-obsidian-muted'"
-                  >
-                    {{ stage.index }} — {{ stage.key }}
-                  </span>
-                </div>
-                <span v-if="activeStage === idx" class="w-2 h-2 bg-volt"></span>
-              </div>
-
-              <h3 class="mt-1.5 font-display font-bold text-lg text-obsidian-ink tracking-tight">
-                {{ stage.title }}
-              </h3>
-
-              <p
-                v-if="activeStage === idx"
-                class="mt-1.5 text-xs sm:text-sm leading-relaxed text-obsidian-muted"
-              >
-                {{ stage.description }}
-              </p>
-            </button>
-          </div>
-
-          <div class="lg:col-span-7">
-            <div class="border border-obsidian-border bg-obsidian/88 backdrop-blur-md rounded-[2px] p-5 sm:p-6 min-h-[430px] flex flex-col justify-between">
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-obsidian-border">
-                <div class="flex items-center gap-2.5">
-                  <img src="/brand/logo-volt.svg" alt="Klarix" class="w-5 h-5 rounded-[2px]" />
-                  <span class="klx-mono-label text-obsidian-ink">
-                    {{ pipelineStages[activeStage].agent }}
-                  </span>
-                </div>
-                <span class="klx-badge bg-volt text-ink">
-                  STEP {{ pipelineStages[activeStage].index }} ACTIVE
-                </span>
-              </div>
-
-              <!-- STAGE 01: META GRAPH CATALOGUE SYNC -->
-              <div v-if="activeStage === 0" class="space-y-4 my-auto">
-                <div class="flex items-center justify-between text-xs font-mono text-obsidian-muted">
-                  <span>INSTAGRAM GRAPH API // @FOUNDER_STUDIO</span>
-                  <span class="text-volt">55 ASSETS SYNCED</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <article
-                    v-for="post in proofPosts"
-                    :key="post.id"
-                    class="border border-obsidian-border bg-obsidian-surface rounded-[2px] overflow-hidden"
-                  >
-                    <div class="relative aspect-[4/5] overflow-hidden">
-                      <img :src="post.image" :alt="post.title" class="w-full h-full object-cover" />
-                      <span class="absolute top-2 left-2 klx-badge bg-obsidian/90 text-obsidian-ink border border-obsidian-border">
-                        {{ post.format }}
-                      </span>
-                    </div>
-                    <div class="p-3 space-y-1.5">
-                      <div class="text-xs font-medium text-obsidian-ink line-clamp-1">{{ post.title }}</div>
-                      <div class="flex items-center justify-between font-mono text-[11px] text-obsidian-muted klx-kpi">
-                        <span>{{ post.reach }} reach</span>
-                        <span class="text-obsidian-ink">{{ post.rate }}</span>
-                      </div>
-                    </div>
-                  </article>
-                </div>
-              </div>
-
-              <!-- STAGE 02: DUAL AI AUDIT -->
-              <div v-else-if="activeStage === 1" class="space-y-4 my-auto">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div class="p-4 border border-volt/80 bg-obsidian-surface rounded-[2px] space-y-3">
-                    <div class="flex items-center justify-between">
-                      <span class="klx-mono-label text-volt flex items-center gap-1.5">
-                        <Eye class="w-3.5 h-3.5" :stroke-width="2" />
-                        <span>Visual AI Agent</span>
-                      </span>
-                      <span class="font-mono text-[10px] text-obsidian-muted">FRAME SCAN</span>
-                    </div>
-                    <div class="space-y-2 text-xs">
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">HOOK WINDOW</div>
-                        <div class="mt-0.5 text-obsidian-ink font-medium">
-                          Cold open statement lands at 0:02.1 — zero greeting friction.
-                        </div>
-                      </div>
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">VISUAL MECHANIC</div>
-                        <div class="mt-0.5 text-obsidian-ink font-medium">
-                          Tight eye-level framing + directional key light contrast.
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="p-4 border border-obsidian-border bg-obsidian-surface rounded-[2px] space-y-3">
-                    <div class="flex items-center justify-between">
-                      <span class="klx-mono-label text-obsidian-ink flex items-center gap-1.5">
-                        <BarChart3 class="w-3.5 h-3.5 text-volt" :stroke-width="2" />
-                        <span>Metrics AI Agent</span>
-                      </span>
-                      <span class="font-mono text-[10px] text-volt">P94 COHORT</span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2.5 klx-kpi">
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">INTERACTION</div>
-                        <div class="mt-1 text-lg font-bold text-volt">8.9%</div>
-                      </div>
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">VS BASELINE</div>
-                        <div class="mt-1 text-lg font-bold text-obsidian-ink">+41.2%</div>
-                      </div>
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">SAVE VELOCITY</div>
-                        <div class="mt-1 text-lg font-bold text-obsidian-ink">2.4x</div>
-                      </div>
-                      <div class="p-2.5 bg-obsidian border border-obsidian-border rounded-[2px]">
-                        <div class="font-mono text-[10px] text-obsidian-muted">3S SKIP RATE</div>
-                        <div class="mt-1 text-lg font-bold text-volt">-19.4%</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- STAGE 03: PATTERN SYNTHESIS COHORT -->
-              <div v-else-if="activeStage === 2" class="space-y-4 my-auto">
-                <div class="p-4 border border-volt bg-obsidian-surface rounded-[2px] space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="klx-badge bg-volt text-ink">EMPIRICAL PATTERN VERIFIED</span>
-                    <span class="font-mono text-xs text-obsidian-ink klx-kpi">92% CONFIDENCE · 14 POSTS</span>
-                  </div>
-                  <h4 class="font-display font-bold text-xl text-obsidian-ink">
-                    Sub-2.5s Direct Cold Opens Outperform Contextual Intros
-                  </h4>
-                  <p class="text-xs sm:text-sm text-obsidian-muted leading-relaxed">
-                    Synthesized across your top 14 Reels versus 11 baseline posts. Opening directly
-                    on observable tension lifts save-to-reach ratios and eliminates early drop-offs.
-                  </p>
-                </div>
-
-                <div class="grid grid-cols-3 gap-3 klx-kpi">
-                  <div class="p-3.5 border border-obsidian-border bg-obsidian-surface rounded-[2px]">
-                    <div class="font-mono text-[10px] text-obsidian-muted">TOP COHORT</div>
-                    <div class="mt-1 text-2xl font-bold text-obsidian-ink">8.4%</div>
-                  </div>
-                  <div class="p-3.5 border border-obsidian-border bg-obsidian-surface rounded-[2px]">
-                    <div class="font-mono text-[10px] text-obsidian-muted">BASELINE</div>
-                    <div class="mt-1 text-2xl font-bold text-obsidian-muted">5.1%</div>
-                  </div>
-                  <div class="p-3.5 border border-volt bg-volt/12 rounded-[2px]">
-                    <div class="font-mono text-[10px] text-volt">RELATIVE LIFT</div>
-                    <div class="mt-1 text-2xl font-bold text-volt">+64.7%</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- STAGE 04: BRAND MEMORY GOVERNANCE -->
-              <div v-else-if="activeStage === 3" class="space-y-4 my-auto">
-                <div
-                  class="p-4 sm:p-5 border rounded-[2px] transition-colors space-y-4"
-                  :class="demoRuleLocked ? 'border-volt bg-obsidian-surface' : 'border-obsidian-border bg-obsidian-surface/70'"
-                >
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2">
-                      <ShieldCheck class="w-4 h-4 text-volt" :stroke-width="2" />
-                      <span class="klx-mono-label text-obsidian-ink">CONSTITUTION RULE // HOOK</span>
-                    </div>
-                    <span
-                      class="klx-badge"
-                      :class="demoRuleLocked ? 'bg-volt text-ink' : 'border border-obsidian-border text-obsidian-muted'"
-                    >
-                      {{ demoRuleLocked ? 'LOCKED IN MEMORY' : 'REVOKED' }}
-                    </span>
-                  </div>
-
-                  <p class="text-sm sm:text-base text-obsidian-ink leading-relaxed pl-3.5 border-l-2 border-volt">
-                    “Lead direct-to-camera Reels with a concrete proof statement inside 2.5 seconds.
-                    Never open with greetings, channel intros, or vague hype.”
-                  </p>
-
-                  <div class="pt-3 border-t border-obsidian-border flex flex-wrap items-center justify-between gap-3">
-                    <span class="font-mono text-[11px] text-obsidian-muted">
-                      Try governance control:
-                    </span>
-                    <button
-                      type="button"
-                      @click="demoRuleLocked = !demoRuleLocked"
-                      class="px-3.5 py-2 rounded-[2px] font-mono text-xs uppercase tracking-wider font-semibold transition-colors cursor-pointer"
-                      :class="
-                        demoRuleLocked
-                          ? 'border border-obsidian-border text-obsidian-muted hover:text-obsidian-ink hover:border-obsidian-ink'
-                          : 'bg-volt text-ink'
-                      "
-                    >
-                      {{ demoRuleLocked ? 'Revoke Rule ✕' : 'Approve to Brand Memory →' }}
-                    </button>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 font-mono text-[11px] text-obsidian-muted">
-                  <div class="p-3 border border-obsidian-border bg-obsidian rounded-[2px]">
-                    <span class="text-obsidian-ink block font-semibold">Zero AI Amnesia</span>
-                    Persists across every future script automatically.
-                  </div>
-                  <div class="p-3 border border-obsidian-border bg-obsidian rounded-[2px]">
-                    <span class="text-obsidian-ink block font-semibold">100% Evidence Linked</span>
-                    Every rule cites the exact posts that proved it.
-                  </div>
-                </div>
-              </div>
-
-              <!-- STAGE 05: STRATEGY, SCRIPT & REVISION -->
-              <div v-else class="space-y-4 my-auto">
-                <div class="p-4 border border-volt bg-obsidian-surface rounded-[2px] space-y-3">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <span class="klx-badge bg-volt text-ink">
-                        SCRIPT V{{ demoScriptVersion }}
-                      </span>
-                      <span class="font-mono text-[11px] text-obsidian-muted">REEL · EST. 38S</span>
-                    </div>
-                    <span class="font-mono text-[11px] text-volt">BRAND MEMORY APPLIED</span>
-                  </div>
-
-                  <div class="p-3 bg-obsidian border-l-2 border-volt rounded-[2px]">
-                    <div class="font-mono text-[10px] text-obsidian-muted mb-1">01 / HOOK (0:00 – 0:03)</div>
-                    <p class="font-display font-bold text-base sm:text-lg text-obsidian-ink leading-snug">
-                      {{
-                        demoScriptVersion === 1
-                          ? '“Most founders think the algorithm buried their Reel—but 60% of viewers left during their greeting.”'
-                          : '“Your last Reel didn’t flop because of the algorithm. You spent four seconds saying hello.”'
-                      }}
-                    </p>
-                  </div>
-
-                  <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-obsidian-border">
-                    <span class="font-mono text-[11px] text-obsidian-muted">
-                      Feedback: “Make the hook sharper and punchier.”
-                    </span>
-                    <button
-                      type="button"
-                      @click="demoScriptVersion = demoScriptVersion === 1 ? 2 : 1"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-volt text-ink rounded-[2px] font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer"
-                    >
-                      <RotateCcw class="w-3 h-3" :stroke-width="2.25" />
-                      <span>{{ demoScriptVersion === 1 ? 'Apply Revision (v2)' : 'View Original (v1)' }}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-5 pt-3.5 border-t border-obsidian-border/80 flex items-center justify-between font-mono text-[11px] text-obsidian-muted">
-                <span>Scroll to scrub background optics &amp; advance agents</span>
-                <router-link :to="primaryCtaRoute" class="text-volt hover:underline">
-                  Run on Your Account &rarr;
-                </router-link>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-8 pt-12 lg:pt-14 pb-6">
+        <FiveAgentShowcase
+          :active-stage="activeStage"
+          :progress="pipelineProgress"
+          :cta-route="primaryCtaRoute"
+          @select-stage="selectStage"
+        />
       </div>
     </section>
 
