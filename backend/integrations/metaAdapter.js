@@ -57,8 +57,16 @@ async function graphGet(path, accessToken, query = {}, timeoutMs = 15000) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Phase 2 exports
 // ─────────────────────────────────────────────────────────────────────────────
+function getMetaRedirectUri() {
+  if (process.env.META_REDIRECT_URI) {
+    return process.env.META_REDIRECT_URI.trim();
+  }
+  const baseUrl = (process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, '');
+  return `${baseUrl}/onboarding/connect`;
+}
+
 function generateAuthUrl(state) {
-  const redirectUri = process.env.META_REDIRECT_URI || 'http://localhost:5173/onboarding/connect';
+  const redirectUri = getMetaRedirectUri();
   return (
     `https://api.instagram.com/oauth/authorize` +
     `?client_id=${process.env.META_APP_ID || 'mock_client'}` +
@@ -70,10 +78,9 @@ function generateAuthUrl(state) {
 }
 
 async function exchangeCodeForToken(code) {
-  // Implementation omitted for brevity in test mode
   const appId = process.env.META_APP_ID;
   const appSecret = process.env.META_APP_SECRET;
-  const redirectUri = process.env.META_REDIRECT_URI;
+  const redirectUri = getMetaRedirectUri();
 
   const shortLivedUrl = new URL(`https://api.instagram.com/oauth/access_token`);
   const shortParams = new URLSearchParams();
@@ -85,7 +92,10 @@ async function exchangeCodeForToken(code) {
 
   const shortRes = await fetch(shortLivedUrl.toString(), { method: 'POST', body: shortParams });
   const shortJson = await shortRes.json();
-  if (!shortRes.ok || shortJson.error) throw new Error('Token exchange failed');
+  if (!shortRes.ok || shortJson.error) {
+    console.error('[metaAdapter] Short-lived token exchange failed:', shortJson.error_message || shortJson.error?.message || shortRes.status);
+    throw new Error('Token exchange failed');
+  }
 
   const longLivedUrl = new URL(`https://graph.instagram.com/access_token`);
   longLivedUrl.searchParams.set('grant_type', 'ig_exchange_token');
@@ -94,7 +104,10 @@ async function exchangeCodeForToken(code) {
 
   const longRes = await fetch(longLivedUrl.toString());
   const longJson = await longRes.json();
-  if (!longRes.ok || longJson.error) throw new Error('Long-lived token exchange failed');
+  if (!longRes.ok || longJson.error) {
+    console.error('[metaAdapter] Long-lived token exchange failed:', longJson.error?.message || longRes.status);
+    throw new Error('Long-lived token exchange failed');
+  }
 
   return { accessToken: longJson.access_token, expiresIn: longJson.expires_in ?? 60 * 60 * 24 * 60 };
 }
