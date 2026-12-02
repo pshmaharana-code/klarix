@@ -51,16 +51,24 @@ app.use((req, res, next) => {
 })
 
 // Normalize configured origins (strip trailing slashes)
+// Normalize configured origins (strip trailing slashes)
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
   process.env.FRONTEND_URL?.replace(/\/$/, ''),
   process.env.RENDER_EXTERNAL_URL?.replace(/\/$/, '')
 ].filter(Boolean)
 
-const isAllowedOrigin = (origin) => {
+const isAllowedOrigin = (origin, req) => {
   if (!origin) return true
   const normalized = origin.replace(/\/$/, '')
+
+  // Always allow strict same-origin requests (localhost:3001, Render HTTPS, or custom domain)
+  const host = req.get('host')
+  if (host && normalized === `${req.protocol}://${host}`) return true
+
   if (allowedOrigins.includes(normalized)) return true
 
   // Allow active tunnels during local development
@@ -76,16 +84,14 @@ const isAllowedOrigin = (origin) => {
   return false
 }
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (isAllowedOrigin(origin)) {
-      callback(null, true)
-    } else {
-      console.warn(`[Klarix CORS] Blocked request from unauthorized origin: ${origin}`)
-      callback(null, false)
-    }
-  },
-  credentials: true
+app.use(cors((req, callback) => {
+  const origin = req.header('Origin')
+  if (isAllowedOrigin(origin, req)) {
+    callback(null, { origin: true, credentials: true })
+  } else {
+    console.warn(`[Klarix CORS] Blocked request from unauthorized origin: ${origin}`)
+    callback(null, { origin: false })
+  }
 }))
 
 app.use(express.json({ limit: '2mb' }))
