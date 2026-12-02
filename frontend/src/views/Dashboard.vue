@@ -27,6 +27,33 @@
     </div>
 
     <!-- ===================================================================
+         WORKSPACE LOAD ERROR — RETRY GATE (Prevents False Onboarding Screen)
+         =================================================================== -->
+    <div v-else-if="brandsFetchError && !authStore.activeBrand" class="max-w-xl mx-auto py-8 sm:py-12">
+      <div
+        role="alert"
+        class="klx-card p-8 border-status-negative/40 bg-status-negative-bg/35 text-center flex flex-col items-center"
+      >
+        <div class="w-12 h-12 bg-surface border border-status-negative/35 rounded-[2px] flex items-center justify-center mb-4">
+          <AlertCircle class="w-5 h-5 text-status-negative" :stroke-width="2" />
+        </div>
+        <p class="klx-mono-label text-status-negative mb-1.5">Connection Interrupted</p>
+        <h1 class="font-display font-bold text-2xl text-ink">Unable to load your workspace</h1>
+        <p class="mt-2 text-sm text-ink-secondary max-w-md leading-relaxed">
+          {{ brandsFetchError }}
+        </p>
+        <button
+          type="button"
+          @click="fetchBrands()"
+          class="mt-6 klx-btn-volt px-5 py-2.5 text-xs font-mono uppercase tracking-wider"
+        >
+          <RefreshCw class="w-3.5 h-3.5" :stroke-width="2" />
+          <span>Retry Connection</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ===================================================================
          NO BRAND INITIALIZED — ONBOARDING SETUP
          =================================================================== -->
     <div v-else-if="!authStore.activeBrand" class="max-w-xl mx-auto py-8 sm:py-12">
@@ -509,6 +536,7 @@ import {
 
 const authStore = useAuthStore()
 const loading = ref(true)
+const brandsFetchError = ref(null)
 const creating = ref(false)
 const brandError = ref(null)
 const newBrand = ref({ name: '', positioning: '' })
@@ -552,19 +580,26 @@ const pipelineStatus = computed(() => {
   ]
 })
 
-const fetchBrands = async () => {
+const fetchBrands = async ({ silent = false } = {}) => {
+  if (!silent) loading.value = true
+  brandsFetchError.value = null
+
   try {
     const res = await fetch('/api/v2/brands', { credentials: 'include' })
-    if (res.ok) {
-      const { data } = await res.json()
-      if (data.brands && data.brands.length > 0) {
-        authStore.setActiveBrand(data.brands[0])
-      }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.message || err.error || `Failed to load workspace (${res.status}).`)
+    }
+    const { data } = await res.json()
+    if (data.brands && data.brands.length > 0) {
+      authStore.setActiveBrand(data.brands[0])
     }
   } catch (e) {
     console.error('Error fetching brands:', e)
+    brandsFetchError.value =
+      e.message || 'Could not reach the server. Please check your connection and try again.'
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
@@ -583,13 +618,11 @@ const fetchDashboardData = async () => {
       strategyApi.getActiveStrategy(authStore.activeBrand.id).catch(() => null)
     ])
 
-    // Process Analytics
     if (analyticsRes && analyticsRes.ok) {
       const aData = await analyticsRes.json()
       analyticsOverview.value = aData.data || null
     }
 
-    // Process Memory Rules
     if (memoryRes && memoryRes.ok) {
       const mData = await memoryRes.json()
       const memories = mData.data?.memories || []
@@ -597,7 +630,6 @@ const fetchDashboardData = async () => {
       latestMemory.value = memories.length > 0 ? memories[0] : null
     }
 
-    // Process Action Pipeline (Strategy & Ideas)
     if (strategyData && strategyData.data) {
       const activeStrategy =
         strategyData.data.strategy ||
@@ -710,7 +742,7 @@ const startPolling = (jobId) => {
         syncingAccount.value = null
         syncJobState.value = null
         syncSuccess.value = true
-        await fetchBrands()
+        await fetchBrands({ silent: true })
         await fetchDashboardData()
         authStore.triggerSyncUpdate()
         setTimeout(() => {

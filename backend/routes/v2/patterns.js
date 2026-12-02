@@ -51,8 +51,40 @@ brandPatternsRouter.get('/', requireBrandAccess, async (req, res) => {
   }
 
   try {
-    const items = await listPatterns(req.brand.id, parsed.data);
-    return res.json({ success: true, data: { items } });
+    const [items, activeMemories] = await Promise.all([
+      listPatterns(req.brand.id, parsed.data),
+      prisma.brandMemoryEntry.findMany({
+        where: { brandId: req.brand.id, status: 'ACTIVE' },
+        select: { statement: true }
+      })
+    ]);
+
+    const activeStatements = new Set(activeMemories.map((m) => m.statement));
+
+    // Hydrate true supporting post count and promotion state on every signal card
+    const enrichedItems = await Promise.all(
+      items.map(async (item) => {
+        let evidenceCount =
+          item.evidenceCount ??
+          item.evidence?.length ??
+          item._count?.evidence ??
+          item.impact?.sampleSize ??
+          null;
+
+        if (!evidenceCount) {
+          const detail = await getPatternDetail(item.id, req.user.id).catch(() => null);
+          evidenceCount = detail?.evidence?.length ?? detail?.impact?.sampleSize ?? 0;
+        }
+
+        return {
+          ...item,
+          evidenceCount,
+          isPromoted: Boolean(item.isPromoted || activeStatements.has(item.claim))
+        };
+      })
+    );
+
+    return res.json({ success: true, data: { items: enrichedItems } });
   } catch (error) {
     console.error('[Patterns Route] List error:', error.name);
     return res.status(500).json({ success: false, error: 'INTERNAL_ERROR', message: 'Error retrieving patterns' });
@@ -74,11 +106,27 @@ brandPatternsRouter.post('/discover', requireBrandAccess, async (req, res) => {
   try {
     const summary = await getPatternDiscoverySummary(req.brand.id);
     if (summary.status === 'INSUFFICIENT_DATA') {
+      const sampleSize =
+        summary.sampleSize ??
+        summary.analyzedCount ??
+        summary.analysedCount ??
+        summary.qualifiedCount ??
+        0;
+      const minimumSampleSize =
+        summary.minimumSampleSize ??
+        summary.requiredCount ??
+        summary.minimumRequired ??
+        10;
+
       return res.status(422).json({
         success: false,
         error: 'INSUFFICIENT_DATA',
-        message: 'Pattern discovery needs at least 10 analysed content items with derived interaction metrics.',
-        data: summary
+        message: `Pattern discovery needs at least ${minimumSampleSize} analysed content items with derived interaction metrics.`,
+        data: {
+          ...summary,
+          sampleSize,
+          minimumSampleSize
+        }
       });
     }
 
