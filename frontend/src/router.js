@@ -17,6 +17,31 @@ const routes = [
     meta: { guestOnly: true }
   },
   {
+    path: '/signup',
+    redirect: '/login'
+  },
+  {
+    path: '/privacy',
+    name: 'Privacy',
+    component: () => import('./views/LegalPage.vue'),
+    props: { doc: 'privacy' },
+    meta: { public: true }
+  },
+  {
+    path: '/terms',
+    name: 'Terms',
+    component: () => import('./views/LegalPage.vue'),
+    props: { doc: 'terms' },
+    meta: { public: true }
+  },
+  {
+    path: '/data-deletion',
+    name: 'DataDeletion',
+    component: () => import('./views/LegalPage.vue'),
+    props: { doc: 'data-deletion' },
+    meta: { public: true }
+  },
+  {
     path: '/dashboard',
     name: 'Dashboard',
     component: Dashboard,
