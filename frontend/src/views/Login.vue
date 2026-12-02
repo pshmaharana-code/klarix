@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-surface text-ink font-sans grid grid-cols-1 lg:grid-cols-2 selection:bg-volt selection:text-ink">
     <!-- ===================================================================
-         MOBILE TOP BRAND STRIP (72px, collapses desktop left panel cleanly)
+         MOBILE TOP BRAND STRIP (72px)
          =================================================================== -->
     <header class="lg:hidden theme-obsidian h-[72px] px-5 border-b border-obsidian-border flex items-center justify-between">
       <router-link to="/" class="flex items-center gap-3">
@@ -28,7 +28,6 @@
          LEFT PANEL — OBSIDIAN EDITORIAL ANCHOR (Desktop 50%)
          =================================================================== -->
     <aside class="hidden lg:flex theme-obsidian relative flex-col justify-between p-12 xl:p-16 overflow-hidden border-r border-obsidian-border">
-      <!-- Real Monochrome Editorial Photography Backdrop -->
       <img
         src="/landing/post-proof-02.webp"
         alt="Creator framing a shot in directional studio light"
@@ -39,7 +38,6 @@
         aria-hidden="true"
       ></div>
 
-      <!-- Top Brand Lockup -->
       <div class="relative z-10 flex items-center justify-between">
         <router-link to="/" class="flex items-center gap-3 group">
           <img
@@ -55,7 +53,6 @@
         </router-link>
       </div>
 
-      <!-- Bottom Editorial Statement & Provenance Footer -->
       <div class="relative z-10 max-w-md space-y-8">
         <div>
           <div class="w-8 h-1 bg-volt mb-5"></div>
@@ -67,7 +64,6 @@
           </p>
         </div>
 
-        <!-- Restrained Architectural Ledger Line -->
         <div class="pt-5 border-t border-obsidian-border/90 flex items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="klx-mono-label text-volt">Brand Memory Protocol</div>
@@ -76,7 +72,7 @@
             </p>
           </div>
           <span class="klx-badge bg-obsidian-surface border border-obsidian-border text-obsidian-ink shrink-0">
-            V2 ACTIVE
+            V2 BETA
           </span>
         </div>
       </div>
@@ -86,7 +82,6 @@
          RIGHT PANEL — CRISP DAYLIGHT AUTH WORKSPACE (50%)
          =================================================================== -->
     <main class="bg-surface flex flex-col justify-between px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
-      <!-- Desktop Top Utility Row -->
       <div class="hidden lg:flex items-center justify-between">
         <router-link
           to="/"
@@ -97,21 +92,30 @@
         </router-link>
 
         <span class="klx-mono-label text-ink-muted">
-          {{ mode === 'login' ? 'AUTH // SIGN IN' : mode === 'register' ? 'AUTH // INITIALIZE' : 'AUTH // RECOVERY' }}
+          {{
+            !emailAuthEnabled
+              ? 'AUTH // BETA ACCESS'
+              : mode === 'login'
+                ? 'AUTH // SIGN IN'
+                : mode === 'register'
+                  ? 'AUTH // INITIALIZE'
+                  : 'AUTH // RECOVERY'
+          }}
         </span>
       </div>
 
-      <!-- Centered Auth Column -->
       <div class="w-full max-w-[420px] mx-auto my-auto py-6 lg:py-10">
         <!-- Dynamic View Heading -->
         <div class="mb-8">
           <p class="klx-mono-label text-volt-ink mb-2">
-            <template v-if="mode === 'login'">Workspace Access</template>
+            <template v-if="!emailAuthEnabled">Closed Beta Access</template>
+            <template v-else-if="mode === 'login'">Workspace Access</template>
             <template v-else-if="mode === 'register'">Account Setup</template>
             <template v-else>Key Recovery</template>
           </p>
           <h1 class="font-display font-extrabold text-3xl sm:text-4xl tracking-[-0.035em] leading-[1.05] text-ink">
-            <template v-if="mode === 'login'">Sign in to Klarix</template>
+            <template v-if="!emailAuthEnabled">Continue to Klarix</template>
+            <template v-else-if="mode === 'login'">Sign in to Klarix</template>
             <template v-else-if="mode === 'register'">
               {{ regStep === 1 ? 'Create your account' : regStep === 2 ? 'Verify your email' : 'Set your security key' }}
             </template>
@@ -120,7 +124,10 @@
             </template>
           </h1>
           <p class="mt-2.5 text-sm text-ink-secondary leading-relaxed">
-            <template v-if="mode === 'login'">
+            <template v-if="!emailAuthEnabled">
+              Sign in or create your beta workspace in one click using Google. Your account initializes automatically.
+            </template>
+            <template v-else-if="mode === 'login'">
               Authenticate to access your Brand Memory and production workspace.
             </template>
             <template v-else-if="mode === 'register'">
@@ -144,9 +151,9 @@
           </p>
         </div>
 
-        <!-- 01 -> 02 -> 03 Mono Progress Stepper (Register & Forgot Flows) -->
+        <!-- 01 -> 02 -> 03 Mono Progress Stepper (Only when Email Auth is Enabled) -->
         <div
-          v-if="mode === 'register' || mode === 'forgot'"
+          v-if="emailAuthEnabled && (mode === 'register' || mode === 'forgot')"
           class="mb-7 grid grid-cols-3 gap-2"
           aria-label="Authentication progress"
         >
@@ -196,14 +203,45 @@
         </div>
 
         <!-- ───────────────────────────────────────────────────────────── -->
-        <!-- VIEW 1: LOGIN                                                 -->
+        <!-- BETA MODE: GOOGLE-ONLY ACCESS (Zero Email/OTP Friction)       -->
         <!-- ───────────────────────────────────────────────────────────── -->
-        <div v-if="mode === 'login'" class="klx-fade-in">
+        <div v-if="!emailAuthEnabled" class="klx-fade-in space-y-6">
+          <div class="p-6 bg-canvas border border-border-hairline rounded-[2px] flex flex-col items-center text-center space-y-5">
+            <div class="flex justify-center w-full">
+              <GoogleLogin
+                key="google-beta"
+                :callback="handleGoogleLogin"
+                :button-config="{ text: 'continue_with', theme: 'outline', size: 'large', width: googleBtnWidth }"
+              />
+            </div>
+
+            <div v-if="loading" class="inline-flex items-center gap-2 klx-mono-label text-ink">
+              <span class="klx-pulse-square !bg-ink"></span>
+              <span>Authenticating Workspace...</span>
+            </div>
+
+            <p class="text-xs text-ink-muted leading-relaxed max-w-xs">
+              Email &amp; security-key sign-up is paused during closed beta. Use your Google account for instant access.
+            </p>
+          </div>
+
+          <p class="text-[11px] text-ink-muted leading-relaxed text-center">
+            By continuing, you agree to Klarix's
+            <router-link to="/terms" class="text-ink underline underline-offset-2">Terms of Service</router-link>
+            and
+            <router-link to="/privacy" class="text-ink underline underline-offset-2">Privacy Policy</router-link>.
+          </p>
+        </div>
+
+        <!-- ───────────────────────────────────────────────────────────── -->
+        <!-- FULL MODE (VITE_ENABLE_EMAIL_AUTH=true): LOGIN                -->
+        <!-- ───────────────────────────────────────────────────────────── -->
+        <div v-else-if="mode === 'login'" class="klx-fade-in">
           <div class="mb-5 flex justify-center">
             <GoogleLogin
               key="google-signin"
               :callback="handleGoogleLogin"
-              :button-config="{ text: 'signin_with', theme: 'outline', size: 'large', width: 380 }"
+              :button-config="{ text: 'signin_with', theme: 'outline', size: 'large', width: googleBtnWidth }"
             />
           </div>
 
@@ -292,16 +330,15 @@
         </div>
 
         <!-- ───────────────────────────────────────────────────────────── -->
-        <!-- VIEW 2: REGISTER (Google OR 3-Step Email -> OTP -> Key)       -->
+        <!-- FULL MODE: REGISTER (3-Step Email -> OTP -> Key)              -->
         <!-- ───────────────────────────────────────────────────────────── -->
-        <div v-if="mode === 'register'" class="klx-fade-in">
-          <!-- STEP 1: Email / Google -->
+        <div v-else-if="mode === 'register'" class="klx-fade-in">
           <div v-if="regStep === 1">
             <div class="mb-5 flex justify-center">
               <GoogleLogin
                 key="google-signup"
                 :callback="handleGoogleLogin"
-                :button-config="{ text: 'signup_with', theme: 'outline', size: 'large', width: 380 }"
+                :button-config="{ text: 'signup_with', theme: 'outline', size: 'large', width: googleBtnWidth }"
               />
             </div>
 
@@ -353,7 +390,6 @@
             </div>
           </div>
 
-          <!-- STEP 2: 6-Digit Email OTP -->
           <form v-else-if="regStep === 2" @submit.prevent="handleRegisterVerifyOtp" class="space-y-5 klx-fade-in">
             <div>
               <label for="reg-otp" class="block klx-mono-label text-ink-secondary mb-2">
@@ -396,7 +432,6 @@
             </div>
           </form>
 
-          <!-- STEP 3: Create Security Key -->
           <form v-else-if="regStep === 3" @submit.prevent="handleRegisterComplete" class="space-y-4 klx-fade-in">
             <div>
               <label for="reg-pass" class="block klx-mono-label text-ink-secondary mb-1.5">
@@ -458,10 +493,9 @@
         </div>
 
         <!-- ───────────────────────────────────────────────────────────── -->
-        <!-- VIEW 3: FORGOT PASSWORD (3-Step Email -> OTP -> New Key)      -->
+        <!-- FULL MODE: FORGOT PASSWORD (3-Step Email -> OTP -> New Key)   -->
         <!-- ───────────────────────────────────────────────────────────── -->
-        <div v-if="mode === 'forgot'" class="klx-fade-in">
-          <!-- STEP 1: Enter Registered Email -->
+        <div v-else-if="mode === 'forgot'" class="klx-fade-in">
           <form v-if="forgotStep === 1" @submit.prevent="handleForgotSendOtp" class="space-y-4">
             <div>
               <label for="forgot-email" class="block klx-mono-label text-ink-secondary mb-1.5">
@@ -501,7 +535,6 @@
             </div>
           </form>
 
-          <!-- STEP 2: 6-Digit Reset OTP -->
           <form v-else-if="forgotStep === 2" @submit.prevent="handleForgotVerifyOtp" class="space-y-5 klx-fade-in">
             <div>
               <label for="forgot-otp" class="block klx-mono-label text-ink-secondary mb-2">
@@ -544,7 +577,6 @@
             </div>
           </form>
 
-          <!-- STEP 3: New Security Key -->
           <form v-else-if="forgotStep === 3" @submit.prevent="handleForgotResetPassword" class="space-y-4 klx-fade-in">
             <div>
               <label for="reset-pass" class="block klx-mono-label text-ink-secondary mb-1.5">
@@ -612,7 +644,11 @@
           <ShieldCheck class="w-3.5 h-3.5 text-ink" :stroke-width="1.75" />
           <span>HTTP-Only Encrypted Session</span>
         </span>
-        <span>Klarix &copy; 2026</span>
+        <div class="flex items-center gap-4">
+          <router-link to="/privacy" class="hover:text-ink">Privacy</router-link>
+          <router-link to="/terms" class="hover:text-ink">Terms</router-link>
+          <span>&copy; 2026</span>
+        </div>
       </div>
     </main>
   </div>
@@ -635,10 +671,14 @@ import {
 const router = useRouter()
 const authStore = useAuthStore()
 
+// Feature flag: set VITE_ENABLE_EMAIL_AUTH=true in frontend/.env once custom domain is verified on Resend
+const emailAuthEnabled = import.meta.env.VITE_ENABLE_EMAIL_AUTH === 'true'
+const googleBtnWidth = typeof window !== 'undefined' && window.innerWidth < 440 ? 290 : 360
+
 // Primary Mode: 'login' | 'register' | 'forgot'
 const mode = ref('login')
-const regStep = ref(1)    // 1: Email, 2: OTP, 3: Set Security Key
-const forgotStep = ref(1) // 1: Email, 2: OTP, 3: Reset Security Key
+const regStep = ref(1)
+const forgotStep = ref(1)
 
 // Form State
 const email = ref('')
@@ -697,9 +737,7 @@ const switchMode = (newMode) => {
   successMsg.value = null
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // 1. GOOGLE OAUTH HANDLER
-// ─────────────────────────────────────────────────────────────────────────────
 const handleGoogleLogin = async (response) => {
   loading.value = true
   error.value = null
@@ -726,9 +764,7 @@ const handleGoogleLogin = async (response) => {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 2. MANUAL LOGIN HANDLER (Email + Security Key)
-// ─────────────────────────────────────────────────────────────────────────────
+// 2. MANUAL LOGIN HANDLER
 const handleLogin = async () => {
   loading.value = true
   error.value = null
@@ -756,9 +792,7 @@ const handleLogin = async () => {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 3. MANUAL REGISTRATION HANDLERS (3-Step Progressive Flow)
-// ─────────────────────────────────────────────────────────────────────────────
+// 3. MANUAL REGISTRATION HANDLERS
 const handleRegisterSendOtp = async () => {
   loading.value = true
   error.value = null
@@ -852,9 +886,7 @@ const handleRegisterComplete = async () => {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 4. FORGOT PASSWORD HANDLERS (3-Step Progressive Flow)
-// ─────────────────────────────────────────────────────────────────────────────
+// 4. FORGOT PASSWORD HANDLERS
 const handleForgotSendOtp = async () => {
   loading.value = true
   error.value = null

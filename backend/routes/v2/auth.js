@@ -13,7 +13,8 @@ const router = express.Router();
 const prisma = new PrismaClient();
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const RESEND_FROM = process.env.RESEND_FROM_EMAIL || 'Klarix Security <onboarding@resend.dev>';
 
 // ─── Rate Limiting & Brute-Force Protection ──────────────────────────────────
 const otpFailedAttempts = new Map();
@@ -169,6 +170,14 @@ router.post('/login', async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/register/send-otp', async (req, res) => {
   try {
+    if (!resend) {
+      return res.status(503).json({
+        success: false,
+        error: 'EMAIL_AUTH_DISABLED',
+        message: 'Email verification is temporarily unavailable during closed beta. Please use Google Sign-In.'
+      });
+    }
+
     const email = normalizeEmail(req.body.email);
     if (!email) {
       return res.status(400).json({ success: false, error: 'VALIDATION_ERROR', message: 'Valid email address is required' });
@@ -204,7 +213,7 @@ router.post('/register/send-otp', async (req, res) => {
     otpSendCooldowns.set(`reg:${email}`, Date.now());
 
     const { error } = await resend.emails.send({
-      from: 'Klarix Security <onboarding@resend.dev>',
+      from: RESEND_FROM,
       to: email,
       subject: 'Verify your Klarix Email Address',
       html: `
@@ -343,6 +352,14 @@ router.post('/register/complete', async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 router.post('/forgot-password/send-otp', async (req, res) => {
   try {
+    if (!resend) {
+      return res.status(503).json({
+        success: false,
+        error: 'EMAIL_AUTH_DISABLED',
+        message: 'Email verification is temporarily unavailable during closed beta. Please use Google Sign-In.'
+      });
+    }
+
     const email = normalizeEmail(req.body.email);
     if (!email) {
       return res.status(400).json({ success: false, error: 'VALIDATION_ERROR', message: 'Valid email address is required' });
@@ -378,7 +395,7 @@ router.post('/forgot-password/send-otp', async (req, res) => {
     otpSendCooldowns.set(`reset:${email}`, Date.now());
 
     const { error } = await resend.emails.send({
-      from: 'Klarix Security <onboarding@resend.dev>',
+      from: RESEND_FROM,
       to: email,
       subject: 'Klarix Security Key Reset Code',
       html: `

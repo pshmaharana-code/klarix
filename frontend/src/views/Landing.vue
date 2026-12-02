@@ -1179,6 +1179,9 @@ onUnmounted(() => {
             <button type="button" @click="scrollToSection('#why-klarix')" class="hover:text-obsidian-ink cursor-pointer">
               Why Klarix
             </button>
+            <router-link to="/privacy" class="hover:text-obsidian-ink">Privacy</router-link>
+            <router-link to="/terms" class="hover:text-obsidian-ink">Terms</router-link>
+            <router-link to="/data-deletion" class="hover:text-obsidian-ink">Data Deletion</router-link>
             <router-link :to="primaryCtaRoute" class="text-volt hover:underline">
               {{ primaryCtaLabel }}
             </router-link>

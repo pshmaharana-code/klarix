@@ -98,6 +98,11 @@
           <ShieldCheck class="w-4 h-4 text-ink shrink-0" :stroke-width="1.75" />
           <span>Read-only analytics access. Klarix never posts or modifies your Instagram account.</span>
         </div>
+        <p class="mt-3 text-[11px] text-ink-muted max-w-md leading-relaxed">
+          Requires an <strong class="text-ink">Instagram Professional (Creator or Business)</strong> account.
+          You can revoke access or remove all data anytime via our
+          <router-link to="/data-deletion" class="text-ink underline underline-offset-2">Data Deletion policy</router-link>.
+        </p>
       </div>
 
       <!-- STEP 2 & 3: Durable Job Polling -->
@@ -151,6 +156,21 @@ const handleJobStatusChange = ({ state, progress }) => {
 }
 
 onMounted(() => {
+  if (route.query.error) {
+    const errCode = String(route.query.error)
+    const errDesc = route.query.error_description
+      ? String(route.query.error_description)
+      : ''
+
+    errorMsg.value =
+      errCode === 'access_denied'
+        ? 'Instagram authorization was cancelled. Click below whenever you are ready to connect.'
+        : errDesc || `Meta authorization failed (${errCode}). Please try again.`
+
+    router.replace({ query: {} })
+    return
+  }
+
   if (route.query.code) {
     startSyncJob(route.query.code)
   }
@@ -239,6 +259,7 @@ const startSyncJob = async (oauthCode) => {
     console.error(err)
     errorMsg.value = err.message
     activeJobId.value = null
+    router.replace({ query: {} })
   }
 }
 
