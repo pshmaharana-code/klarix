@@ -90,11 +90,11 @@
         </div>
       </div>
 
-      <!-- Bottom Workspace Account & Sync Status Footer -->
-      <div class="p-3 border-t border-border-hairline space-y-2.5">
-        <!-- Quick Connect / Account Status Link -->
+      <!-- Bottom Workspace Account, Feedback & Sync Status Footer -->
+      <div class="p-3 border-t border-border-hairline space-y-2">
+        <!-- Quick Connect / Account Status Link (Guards against uninitialized brand) -->
         <router-link
-          to="/onboarding/connect"
+          :to="authStore.activeBrand ? '/onboarding/connect' : '/dashboard'"
           @click="mobileNavOpen = false"
           class="flex items-center justify-between px-3 py-2 bg-canvas border border-border-hairline hover:border-border-strong rounded-[2px] transition-colors"
         >
@@ -104,20 +104,41 @@
               :class="connectedAccount ? 'bg-status-positive' : 'bg-status-warning'"
             ></span>
             <span class="klx-mono-label text-ink truncate">
-              {{ connectedAccount ? `@${connectedAccount.username}` : 'Connect Meta' }}
+              {{
+                !authStore.activeBrand
+                  ? 'Setup Brand'
+                  : connectedAccount
+                    ? `@${connectedAccount.username}`
+                    : 'Connect Meta'
+              }}
             </span>
           </span>
           <Link2 class="w-3.5 h-3.5 text-ink-muted shrink-0" :stroke-width="1.75" />
         </router-link>
 
+        <!-- Persistent In-App Beta Feedback Trigger -->
+        <a
+          :href="feedbackUrl"
+          :target="isExternalFeedback ? '_blank' : undefined"
+          :rel="isExternalFeedback ? 'noopener noreferrer' : undefined"
+          @click="mobileNavOpen = false"
+          class="flex items-center justify-between px-3 py-2 bg-volt-tint/70 hover:bg-volt border border-border-strong/25 hover:border-ink rounded-[2px] transition-colors group"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            <MessageSquare class="w-3.5 h-3.5 text-ink shrink-0" :stroke-width="2" />
+            <span class="klx-mono-label text-ink truncate">Beta Feedback</span>
+          </span>
+          <ArrowUpRight class="w-3.5 h-3.5 text-ink shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" :stroke-width="2" />
+        </a>
+
         <!-- User Email & Logout -->
-        <div class="px-2 pt-1 flex items-center justify-between gap-2">
+        <div class="px-2 pt-1.5 flex items-center justify-between gap-2">
           <div class="min-w-0">
             <div class="text-xs font-medium text-ink truncate">
               {{ authStore.user?.email || 'Authenticated User' }}
             </div>
             <div class="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-              Klarix V2
+              Klarix V2 &middot; Beta
             </div>
           </div>
 
@@ -214,7 +235,9 @@ import {
   LogOut,
   Menu,
   X,
-  Link2
+  Link2,
+  MessageSquare,
+  ArrowUpRight
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -222,6 +245,13 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const mobileNavOpen = ref(false)
+
+// Set VITE_FEEDBACK_FORM_URL in frontend/.env once your Google Form or Tally form is ready
+const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL || 'pshmaharana@gmail.com'
+const feedbackUrl =
+  import.meta.env.VITE_FEEDBACK_FORM_URL ||
+  `mailto:${supportEmail}?subject=Klarix%20V2%20Beta%20Feedback`
+const isExternalFeedback = computed(() => /^https?:\/\//i.test(feedbackUrl))
 
 const navItems = [
   { step: '00', label: 'Command Center', to: '/dashboard', icon: LayoutDashboard },
