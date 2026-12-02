@@ -29,7 +29,7 @@
               ? 'klx-btn-outline px-4 py-2.5 text-xs font-mono uppercase tracking-wider bg-surface'
               : 'klx-btn-volt px-5 py-2.5 text-xs font-mono uppercase tracking-wider'
           "
-          :disabled="generating || loading || !authStore.activeBrand"
+          :disabled="generating || loading || !canGenerate"
           @click="generateStrategy"
         >
           <span v-if="generating" class="klx-pulse-square !bg-ink"></span>
@@ -97,7 +97,72 @@
       </button>
     </div>
 
-    <!-- Empty State -->
+    <!-- Pre-Brand Guard -->
+    <div
+      v-else-if="!authStore.activeBrand"
+      class="klx-card p-10 sm:p-14 text-center flex flex-col items-center"
+    >
+      <div class="w-12 h-12 bg-canvas border border-border-hairline rounded-[2px] flex items-center justify-center mb-4">
+        <Layers class="w-5 h-5 text-ink-muted" :stroke-width="1.75" />
+      </div>
+      <h2 class="font-display font-bold text-2xl text-ink">No brand initialized yet</h2>
+      <p class="mt-2 text-sm text-ink-secondary max-w-md leading-relaxed">
+        Initialize your brand entity on the Command Center before connecting Instagram and generating a strategy blueprint.
+      </p>
+      <router-link
+        to="/dashboard"
+        class="mt-6 klx-btn-volt px-5 py-2.5 text-xs font-mono uppercase tracking-wider"
+      >
+        <span>Open Command Center</span>
+        <ArrowRight class="w-3.5 h-3.5" :stroke-width="2" />
+      </router-link>
+    </div>
+
+    <!-- Data Gate 1: No Connected Instagram Account -->
+    <div
+      v-else-if="!strategy && !hasConnectedSource"
+      class="klx-card p-10 sm:p-14 text-center flex flex-col items-center"
+    >
+      <div class="w-12 h-12 bg-canvas border border-border-hairline rounded-[2px] flex items-center justify-center mb-4">
+        <Link2 class="w-5 h-5 text-ink-muted" :stroke-width="1.75" />
+      </div>
+      <span class="klx-mono-label text-status-warning mb-1.5">Data Source Required</span>
+      <h2 class="font-display font-bold text-2xl text-ink">Connect Instagram to unlock strategy</h2>
+      <p class="mt-2 text-sm text-ink-secondary max-w-md leading-relaxed">
+        Klarix refuses to guess from an empty workspace. Connect your Instagram Professional account so your blueprint is built on real account proof.
+      </p>
+      <router-link
+        to="/onboarding/connect"
+        class="mt-6 klx-btn-volt px-6 py-3 text-xs font-mono uppercase tracking-wider"
+      >
+        <span>Connect Instagram</span>
+        <ArrowRight class="w-3.5 h-3.5" :stroke-width="2" />
+      </router-link>
+    </div>
+
+    <!-- Data Gate 2: Connected Account Has 0 Synced / Analysed Posts -->
+    <div
+      v-else-if="!strategy && !hasTelemetryData"
+      class="klx-card p-10 sm:p-14 text-center flex flex-col items-center"
+    >
+      <div class="w-12 h-12 bg-status-warning-bg border border-status-warning/40 rounded-[2px] flex items-center justify-center mb-4">
+        <RefreshCw class="w-5 h-5 text-status-warning" :stroke-width="1.75" />
+      </div>
+      <span class="klx-mono-label text-status-warning mb-1.5">Sync Telemetry Required</span>
+      <h2 class="font-display font-bold text-2xl text-ink">Sync your posts before generating</h2>
+      <p class="mt-2 text-sm text-ink-secondary max-w-md leading-relaxed">
+        Your Instagram account is linked, but no synced post baselines are available yet. Run a telemetry sync from the Command Center first.
+      </p>
+      <router-link
+        to="/dashboard"
+        class="mt-6 klx-btn-volt px-6 py-3 text-xs font-mono uppercase tracking-wider"
+      >
+        <span>Go to Command Center</span>
+        <ArrowRight class="w-3.5 h-3.5" :stroke-width="2" />
+      </router-link>
+    </div>
+
+    <!-- Ready Empty State (Has Synced Data, No Strategy Generated Yet) -->
     <div
       v-else-if="!strategy"
       class="klx-card p-10 sm:p-14 text-center flex flex-col items-center"
@@ -112,7 +177,7 @@
       <button
         type="button"
         @click="generateStrategy"
-        :disabled="generating || !authStore.activeBrand"
+        :disabled="generating || !canGenerate"
         class="mt-6 klx-btn-volt px-6 py-3 text-xs font-mono uppercase tracking-wider"
       >
         <Sparkles class="w-3.5 h-3.5" :stroke-width="2" />
@@ -277,7 +342,7 @@
         </div>
       </section>
 
-      <!-- Optional V2 Experiments & Success Metrics (Shown whenever returned by backend) -->
+      <!-- Optional V2 Experiments & Success Metrics -->
       <section
         v-if="(strategy.experiments && strategy.experiments.length) || (strategy.successMetrics && strategy.successMetrics.length)"
         class="grid grid-cols-1 md:grid-cols-2 gap-5"
@@ -319,13 +384,7 @@
               class="p-3 bg-canvas border border-border-hairline rounded-[2px] flex items-start gap-2.5 text-sm text-ink"
             >
               <span class="w-2 h-2 bg-volt border border-ink shrink-0 mt-1.5"></span>
-              <span>
-                {{
-                  parseJsonItem(metric).metric ||
-                  parseJsonItem(metric).name ||
-                  metric
-                }}
-              </span>
+              <span>{{ formatSuccessMetric(metric) }}</span>
             </li>
           </ul>
         </div>
@@ -335,7 +394,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { strategyApi } from '../services/strategyApi'
 import {
@@ -347,7 +406,9 @@ import {
   Check,
   CheckCircle2,
   X,
-  XCircle
+  XCircle,
+  Layers,
+  Link2
 } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
@@ -358,7 +419,18 @@ const error = ref(null)
 const jobMessage = ref('')
 const jobState = ref(null)
 const jobProgress = ref(0)
+const hasTelemetryData = ref(false)
 let pollInterval = null
+
+const hasConnectedSource = computed(
+  () => Boolean(authStore.activeBrand?.socialAccounts?.length)
+)
+
+const canGenerate = computed(
+  () =>
+    Boolean(authStore.activeBrand) &&
+    (Boolean(strategy.value) || (hasConnectedSource.value && hasTelemetryData.value))
+)
 
 const stopPolling = () => {
   if (pollInterval) {
@@ -393,6 +465,51 @@ const parseJsonItem = (item) => {
   }
 }
 
+const formatSuccessMetric = (metric) => {
+  const parsed = parseJsonItem(metric)
+  const raw = String(parsed.metric || parsed.name || metric || '')
+  return raw.replace(/\babove\s+0(?:\.0+)?%/gi, 'above your current account baseline')
+}
+
+const checkDataReadiness = async (brandId) => {
+  if (!authStore.activeBrand?.socialAccounts?.length) {
+    hasTelemetryData.value = false
+    return
+  }
+
+  try {
+    const res = await fetch(`/api/v2/brands/${brandId}/analytics/overview`, {
+      credentials: 'include'
+    })
+    if (!res.ok) {
+      hasTelemetryData.value = Boolean(authStore.activeBrand.socialAccounts[0]?.lastSync)
+      return
+    }
+    const payload = await res.json()
+    const d = payload?.data || {}
+    const totalCount =
+      d.totalPosts ??
+      d.analyzedPosts ??
+      d.analysedPosts ??
+      d.summary?.totalPosts ??
+      d.summary?.analyzedAssets ??
+      null
+
+    if (totalCount !== null) {
+      hasTelemetryData.value = Number(totalCount) > 0
+    } else {
+      hasTelemetryData.value = Boolean(
+        d.comparisons?.growth ||
+        d.baselineAverage > 0 ||
+        d.timeline?.length > 0 ||
+        authStore.activeBrand.socialAccounts[0]?.lastSync
+      )
+    }
+  } catch {
+    hasTelemetryData.value = Boolean(authStore.activeBrand.socialAccounts[0]?.lastSync)
+  }
+}
+
 const loadStrategy = async () => {
   loading.value = true
   error.value = null
@@ -403,14 +520,23 @@ const loadStrategy = async () => {
     return
   }
 
+  const brandId = authStore.activeBrand.id
+
   try {
-    const response = await strategyApi.getActiveStrategy(authStore.activeBrand.id)
-    strategy.value = response.data.strategy
-  } catch (err) {
-    if (err.message && err.message.includes('No strategy found')) {
-      strategy.value = null
+    const [strategyResult] = await Promise.allSettled([
+      strategyApi.getActiveStrategy(brandId),
+      checkDataReadiness(brandId)
+    ])
+
+    if (strategyResult.status === 'fulfilled') {
+      strategy.value = strategyResult.value.data.strategy
     } else {
-      error.value = err.message || 'Failed to load strategy.'
+      const err = strategyResult.reason
+      if (err?.message && /no strategy/i.test(err.message)) {
+        strategy.value = null
+      } else {
+        error.value = err?.message || 'Failed to load strategy.'
+      }
     }
   } finally {
     loading.value = false
@@ -419,7 +545,7 @@ const loadStrategy = async () => {
 
 const generateStrategy = async () => {
   const hasBrand = await ensureActiveBrand()
-  if (!hasBrand) return
+  if (!hasBrand || !canGenerate.value) return
 
   generating.value = true
   error.value = null
@@ -485,6 +611,13 @@ watch(
     if (newBrand && newBrand.id !== oldBrand?.id) {
       loadStrategy()
     }
+  }
+)
+
+watch(
+  () => authStore.lastSyncTimestamp,
+  () => {
+    if (authStore.activeBrand) loadStrategy()
   }
 )
 </script>
