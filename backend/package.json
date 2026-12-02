@@ -4,7 +4,11 @@
   "description": "Klarix AI Social Media Performance Analyser 3-Agent Backend Engine",
   "type": "module",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
+    "postinstall": "prisma generate",
     "start": "node server.js",
     "dev": "node server.js",
     "worker": "node worker.js",

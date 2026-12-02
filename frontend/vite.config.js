@@ -5,6 +5,10 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const extraHosts = (process.env.VITE_ALLOWED_HOSTS || env.VITE_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean)
 
   return {
     plugins: [vue(), tailwindcss()],
@@ -16,7 +20,7 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true
         }
       },
-      allowedHosts: ['jeffry-semipneumatical-stacy.ngrok-free.dev']
+      allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app', ...extraHosts]
     }
   }
 })
