@@ -749,7 +749,7 @@ onUnmounted(() => {
         aria-hidden="true"
       ></div>
 
-      <div class="relative z-10 max-w-6xl w-full mx-auto px-5 sm:px-8 pt-12 lg:pt-14 pb-6">
+      <div class="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-4">
         <FiveAgentShowcase
           :active-stage="activeStage"
           :progress="pipelineProgress"
