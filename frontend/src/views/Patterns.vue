@@ -122,6 +122,27 @@
       </button>
     </div>
 
+    <!-- Pre-Brand Guard -->
+    <div
+      v-else-if="!authStore.activeBrand"
+      class="klx-card p-10 sm:p-12 text-center flex flex-col items-center"
+    >
+      <div class="w-12 h-12 bg-canvas border border-border-hairline rounded-[2px] flex items-center justify-center mb-4">
+        <Layers class="w-5 h-5 text-ink-muted" :stroke-width="1.75" />
+      </div>
+      <h2 class="font-display font-bold text-2xl text-ink">No brand initialized yet</h2>
+      <p class="mt-2 text-sm text-ink-secondary max-w-md leading-relaxed">
+        Initialize your brand entity on the Command Center before syncing posts and running pattern discovery.
+      </p>
+      <router-link
+        to="/dashboard"
+        class="mt-6 klx-btn-volt px-5 py-2.5 text-xs font-mono uppercase tracking-wider"
+      >
+        <span>Open Command Center</span>
+        <ArrowRight class="w-3.5 h-3.5" :stroke-width="2" />
+      </router-link>
+    </div>
+
     <!-- Insufficient Evidence Gate -->
     <div
       v-else-if="insufficientData"
@@ -191,8 +212,8 @@
               </span>
             </div>
 
-            <span class="klx-mono-label text-ink-muted">
-              {{ pattern.evidenceCount ?? 0 }} {{ pattern.evidenceCount === 1 ? 'POST' : 'POSTS' }}
+            <span v-if="getEvidenceCount(pattern) > 0" class="klx-mono-label text-ink-muted">
+              {{ getEvidenceCount(pattern) }} {{ getEvidenceCount(pattern) === 1 ? 'POST' : 'POSTS' }}
             </span>
           </div>
 
@@ -248,7 +269,8 @@ import {
   AlertCircle,
   AlertTriangle,
   RefreshCw,
-  Check
+  Check,
+  Layers
 } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
@@ -271,6 +293,16 @@ const filteredPatterns = computed(() => {
   if (selectedCategory.value === 'ALL') return patterns.value
   return patterns.value.filter((p) => p.category === selectedCategory.value)
 })
+
+const getEvidenceCount = (pattern) => {
+  const raw =
+    pattern?.evidenceCount ??
+    pattern?.evidence?.length ??
+    pattern?._count?.evidence ??
+    pattern?.impact?.sampleSize ??
+    0
+  return Number.isFinite(Number(raw)) ? Number(raw) : 0
+}
 
 const ensureActiveBrand = async () => {
   if (authStore.activeBrand) return true
@@ -334,7 +366,10 @@ const discoverPatterns = async () => {
     const payload = await response.json().catch(() => null)
 
     if (response.status === 422 && payload?.error === 'INSUFFICIENT_DATA') {
-      insufficientData.value = `${payload.data.sampleSize} of ${payload.data.minimumSampleSize} required analysed content items are available.`
+      const d = payload?.data || {}
+      const current = d.sampleSize ?? d.analyzedCount ?? d.analysedCount ?? d.qualifiedCount ?? 0
+      const minimum = d.minimumSampleSize ?? d.requiredCount ?? d.minimumRequired ?? 10
+      insufficientData.value = `${current} of ${minimum} required analysed content items are available.`
       patterns.value = []
       return
     }
@@ -346,7 +381,7 @@ const discoverPatterns = async () => {
     if (refreshTimer) window.clearTimeout(refreshTimer)
     refreshTimer = window.setTimeout(() => {
       loadPatterns()
-    }, 2000)
+    }, 3000)
   } catch (cause) {
     error.value = cause.message || 'Could not start pattern discovery.'
   } finally {
