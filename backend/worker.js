@@ -381,8 +381,10 @@ export async function processJob(job, token) {
       await prisma.content.update({ where: { id: contentId }, data: { analysisStatus: analysisResult.status } });
       await prisma.job.update({ where: { id: jobId }, data: { state: analysisResult.status === 'COMPLETED' ? 'COMPLETED' : 'PARTIAL', progressPercent: 100, progressStep: 'Complete', completedAt: new Date(), result: { version: analysisResult.version, status: analysisResult.status } } });
 
-      const parentJob = await prisma.job.findUnique({ where: { id: dbJob.parentJobId } });
-      if (parentJob && parentJob.parentJobId) await updateSyncProgress(parentJob.parentJobId);
+      if (dbJob.parentJobId) {
+        const parentJob = await prisma.job.findUnique({ where: { id: dbJob.parentJobId } });
+        if (parentJob?.parentJobId) await updateSyncProgress(parentJob.parentJobId);
+      }
       return { success: true, status: analysisResult.status };
 
     } else {
